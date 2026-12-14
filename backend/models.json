@@ -1,0 +1,34 @@
+[
+  {
+    "id": "grpo-writer",
+    "ollama_name": "grpo-writer",
+    "display_name": "GRPO Writer",
+    "description": "Qwen2.5-1.5B + GRPO LoRA，写作结构化 / 清晰度 / 简洁度强化训练",
+    "base_model": "Qwen2.5-1.5B-Instruct",
+    "adapter": "GRPO LoRA r16（已合并）",
+    "params": { "temperature": 0.7, "num_ctx": 4096 },
+    "training": {
+      "reward_before": 2.234,
+      "reward_after": 3.048,
+      "steps": 60,
+      "metrics": [
+        { "name": "Structure", "before": 0.80, "after": 0.85 },
+        { "name": "Style", "before": 0.17, "after": 0.47 },
+        { "name": "Brief", "before": 0.27, "after": 0.73 },
+        { "name": "Clarity", "before": 1.00, "after": 1.00 }
+      ]
+    },
+    "tags": ["writing", "local"]
+  },
+  {
+    "id": "lca-model",
+    "ollama_name": "lca-model",
+    "display_name": "LCA",
+    "description": "Qwen2.5-7B 微调，[协作][通信][记忆][进化] 多专家协作分析范式",
+    "base_model": "Qwen2.5-7B-Instruct",
+    "adapter": "SFT 全量微调（已合并）",
+    "params": { "temperature": 0.7, "num_ctx": 2048 },
+    "training": null,
+    "tags": ["analysis", "local"]
+  }
+]

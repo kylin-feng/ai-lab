@@ -1,0 +1,29 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+.DS_Store
+
+# Python tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Editors
+.idea/
+.vscode/
+
+# Node (only used for the frontend test runner)
+node_modules/
+
+# Local environment overrides
+.env
+.env.*
+!.env.example

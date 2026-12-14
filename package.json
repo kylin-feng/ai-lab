@@ -1,0 +1,12 @@
+{
+  "name": "ai-lab-frontend-tests",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Node tests for the AI Lab frontend helpers",
+  "scripts": {
+    "test": "node --test tests/frontend.test.mjs tests/ui-dom.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

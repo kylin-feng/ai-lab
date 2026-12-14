@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>AI Lab · 本地模型实验室</title>
+<style>
+  :root {
+    --bg: #FAFAFB;
+    --surface: #FFFFFF;
+    --surface-sunken: #F1F3F7;
+    --surface-hover: #EAEDF3;
+    --border: #E3E6ED;
+    --border-strong: #D3D7E0;
+    --ink: #14171F;
+    --ink-secondary: #5B616E;
+    --ink-muted: #7D8390;
+    --accent: #2A78D6;
+    --accent-text: #1F46B8;
+    --accent-soft: #EAF0FE;
+    --accent-ink: #14295E;
+    --good: #0ca30c;
+    --good-soft: #E6F7E6;
+    --good-ink: #0b7a0b;
+    --warn: #b06a00;
+    --warn-soft: #FBEEDD;
+    --shadow-card: 0 1px 2px rgba(20, 23, 31, 0.04), 0 4px 16px rgba(20, 23, 31, 0.05);
+    --radius-md: 10px;
+    --radius-sm: 7px;
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0B0D12; --surface: #12141B; --surface-sunken: #171A22; --surface-hover: #1C202B;
+      --border: #262A35; --border-strong: #323747;
+      --ink: #EDEEF2; --ink-secondary: #A7ACB8; --ink-muted: #8A90A0;
+      --accent: #3987E5; --accent-text: #3987E5; --accent-soft: #17223D; --accent-ink: #C9D6FF;
+      --good: #0ca30c; --good-soft: #10301A; --good-ink: #6FE39A;
+      --warn: #e0a233; --warn-soft: #3a2a10;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0B0D12; --surface: #12141B; --surface-sunken: #171A22; --surface-hover: #1C202B;
+    --border: #262A35; --border-strong: #323747;
+    --ink: #EDEEF2; --ink-secondary: #A7ACB8; --ink-muted: #8A90A0;
+    --accent: #3987E5; --accent-text: #3987E5; --accent-soft: #17223D; --accent-ink: #C9D6FF;
+    --good: #0ca30c; --good-soft: #10301A; --good-ink: #6FE39A;
+    --warn: #e0a233; --warn-soft: #3a2a10;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 20px rgba(0, 0, 0, 0.35);
+  }
+  :root[data-theme="light"] {
+    --bg: #FAFAFB; --surface: #FFFFFF; --surface-sunken: #F1F3F7; --surface-hover: #EAEDF3;
+    --border: #E3E6ED; --border-strong: #D3D7E0;
+    --ink: #14171F; --ink-secondary: #5B616E; --ink-muted: #7D8390;
+    --accent: #2A78D6; --accent-text: #1F46B8; --accent-soft: #EAF0FE; --accent-ink: #14295E;
+    --good: #0ca30c; --good-soft: #E6F7E6; --good-ink: #0b7a0b;
+    --warn: #b06a00; --warn-soft: #FBEEDD;
+    --shadow-card: 0 1px 2px rgba(20, 23, 31, 0.04), 0 4px 16px rgba(20, 23, 31, 0.05);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-ui); -webkit-font-smoothing: antialiased; }
+  body { font-size: 13.5px; line-height: 1.5; overflow: hidden; }
+  button, input, textarea { font-family: inherit; color: inherit; }
+  ::selection { background: var(--accent-soft); color: var(--accent-ink); }
+
+  .app { display: grid; grid-template-columns: minmax(0, 1fr); height: 100vh; height: 100dvh; }
+
+  .eyebrow { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px; border-radius: var(--radius-sm);
+    border: 1px solid transparent; background: transparent; color: var(--ink-secondary);
+    cursor: pointer; flex: none;
+  }
+  .icon-btn:hover { background: var(--surface-hover); color: var(--ink); }
+  .icon-btn:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, .model-item:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px;
+  }
+  svg { display: block; }
+
+  /* ================= LEFT RAIL (model list, drawer by default) ================= */
+  .rail-left {
+    background: var(--surface-sunken); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0;
+    position: fixed; z-index: 30; top: 0; left: 0; bottom: 0;
+    width: min(300px, 84vw); transform: translateX(-100%); transition: transform 0.2s ease;
+  }
+  @media (prefers-reduced-motion: reduce) { .rail-left { transition: none; } }
+  .app.show-models .rail-left { transform: translateX(0); box-shadow: var(--shadow-card); }
+  .rail-left-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 0 4px; }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 16px 16px 12px; }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 7px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .brand-name { font-size: 14.5px; font-weight: 650; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 10.5px; color: var(--ink-muted); font-family: var(--font-mono); }
+
+  .search-wrap { padding: 0 12px 8px; position: relative; }
+  .search-wrap svg { position: absolute; left: 21px; top: 50%; transform: translateY(-50%); color: var(--ink-muted); }
+  .search-input { width: 100%; padding: 10px 10px 10px 30px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); font-size: 13.5px; }
+  .search-input::placeholder { color: var(--ink-muted); }
+
+  .model-scroll { flex: 1; overflow-y: auto; padding: 4px 8px 8px; }
+  .model-group-label { padding: 10px 8px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+  .model-item {
+    display: block; width: 100%; text-align: left; padding: 11px 10px;
+    border-radius: var(--radius-sm); border: 1px solid transparent; background: transparent;
+    cursor: pointer; margin-bottom: 2px;
+  }
+  .model-item:hover { background: var(--surface-hover); }
+  .model-item.active { background: var(--accent-soft); }
+  .model-item.active .model-title { color: var(--accent-ink); }
+  .model-title-row { display: flex; align-items: center; gap: 6px; }
+  .model-title { font-size: 12.8px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .model-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .model-dot.on { background: var(--good); }
+  .model-dot.off { background: var(--ink-muted); }
+  .model-preview { font-size: 11.3px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .model-empty { padding: 24px 10px; text-align: center; color: var(--ink-muted); font-size: 12px; }
+
+  .rail-footer { border-top: 1px solid var(--border); padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
+  .user-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--ink-secondary); color: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex: none; }
+  .user-name { font-size: 12.3px; font-weight: 600; }
+  .user-role { font-size: 10.5px; color: var(--ink-muted); font-family: var(--font-mono); }
+  .rail-footer .icon-btn { margin-left: auto; }
+
+  /* ================= CENTER ================= */
+  .rail-center { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+  .chat-topbar { border-bottom: 1px solid var(--border); flex: none; padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
+  .topbar-titles { min-width: 0; flex: 1; }
+  .topbar-title { font-size: 14.5px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-sub { font-size: 11px; color: var(--ink-muted); font-family: var(--font-mono); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .notice-stack { flex: none; padding: 10px 14px; }
+  .notice-stack:empty { display: none; }
+  .notice-stack .error-banner { margin: 0 auto; }
+  .chat-scroll { flex: 1; overflow-y: auto; padding: 22px 0 12px; }
+  .chat-col { max-width: 720px; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; gap: 16px; }
+
+  .msg-row { display: flex; gap: 10px; max-width: 100%; }
+  .msg-row.user { flex-direction: row-reverse; }
+  .avatar { width: 26px; height: 26px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; }
+  .avatar.ai { background: var(--accent-soft); color: var(--accent-ink); }
+  .avatar.me { background: var(--surface-sunken); color: var(--ink-secondary); border: 1px solid var(--border); }
+
+  .bubble { padding: 10px 14px; border-radius: var(--radius-md); font-size: 14.5px; line-height: 1.65; max-width: 560px; }
+  .msg-row.user .bubble { background: var(--accent-soft); color: var(--accent-ink); border-top-right-radius: 3px; }
+  .msg-row.ai .bubble { background: var(--surface); border: 1px solid var(--border); border-top-left-radius: 3px; box-shadow: var(--shadow-card); }
+  .bubble p { margin: 0 0 8px; white-space: pre-wrap; }
+  .bubble p:last-child { margin-bottom: 0; }
+  .bubble h4 { margin: 0 0 8px; font-size: 13.5px; font-weight: 700; }
+  .bubble ul, .bubble ol { margin: 0 0 8px; padding-left: 18px; }
+  .bubble li { margin-bottom: 4px; }
+  .bubble li:last-child { margin-bottom: 0; }
+  .bubble code { font-family: var(--font-mono); font-size: 12.3px; background: var(--surface-sunken); padding: 1px 5px; border-radius: 4px; }
+  .bubble pre { font-family: var(--font-mono); font-size: 12px; background: var(--surface-sunken); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; overflow-x: auto; margin: 0 0 8px; line-height: 1.55; tab-size: 2; }
+  .bubble pre code { background: none; padding: 0; }
+  .msg-meta { font-size: 10px; color: var(--ink-muted); margin-top: 4px; font-family: var(--font-mono); }
+  .msg-row.user .msg-meta { text-align: right; }
+  .cursor-blink { display: inline-block; width: 6px; height: 13px; background: var(--ink-muted); margin-left: 1px; vertical-align: text-bottom; animation: blink 1s step-start infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cursor-blink { animation: none; } }
+
+  .typing-dots { display: inline-flex; gap: 3px; align-items: center; padding: 4px 2px; }
+  .typing-dots span { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-muted); animation: bounce 1.1s infinite ease-in-out; }
+  .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+  @media (prefers-reduced-motion: reduce) { .typing-dots span { animation: none; opacity: 0.7; } }
+
+  .empty-state { margin: auto; text-align: center; max-width: 420px; padding: 40px 20px; }
+  .empty-state .brand-mark { margin: 0 auto 14px; width: 40px; height: 40px; border-radius: 11px; }
+  .empty-state h3 { margin: 0 0 6px; font-size: 16px; }
+  .empty-state p { margin: 0; color: var(--ink-secondary); font-size: 13px; }
+
+  .error-banner {
+    display: flex; align-items: center; gap: 8px; margin: 0 auto 12px; max-width: 720px;
+    background: var(--warn-soft); color: var(--warn); border-radius: var(--radius-sm);
+    padding: 9px 12px; font-size: 12.5px; font-weight: 600;
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  /* ---- composer ---- */
+  .composer-wrap { flex: none; padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .composer-col { max-width: 720px; margin: 0 auto; }
+  .quick-chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  .chip { flex: none; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-secondary); font-size: 12px; padding: 8px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .chip:hover { border-color: var(--accent); color: var(--accent-text); }
+
+  .composer { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-card); padding: 11px 11px 9px 15px; }
+  .composer textarea { width: 100%; border: none; background: transparent; resize: none; font-size: 16px; line-height: 1.5; min-height: 24px; max-height: 160px; padding: 4px 0; }
+  .composer textarea:focus-visible { outline: none; }
+  .composer-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+  .composer-hint { font-size: 10.5px; color: var(--ink-muted); }
+  .composer-btns { display: flex; gap: 4px; align-items: center; }
+  .btn-clear { border: none; background: transparent; color: var(--ink-muted); font-size: 12.5px; font-weight: 600; padding: 9px 10px; cursor: pointer; border-radius: var(--radius-sm); }
+  .btn-clear:hover { color: var(--ink-secondary); background: var(--surface-hover); }
+  .btn-stop { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 11px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-secondary); cursor: pointer; }
+  .btn-stop:hover { border-color: var(--accent); color: var(--accent-text); }
+  .btn-stop[hidden] { display: none; }
+  .btn-send { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 11px; border: none; background: var(--accent); color: #fff; cursor: pointer; }
+  .btn-send:hover { background: var(--accent-text); }
+  .btn-send:disabled { background: var(--border-strong); color: var(--ink-muted); cursor: default; }
+
+  /* ================= RIGHT RAIL (model detail, drawer by default) ================= */
+  .rail-right {
+    background: var(--surface-sunken); border-left: 1px solid var(--border); overflow-y: auto; padding: 16px 14px 24px;
+    position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(340px, 88vw);
+    transform: translateX(100%); transition: transform 0.2s ease;
+  }
+  @media (prefers-reduced-motion: reduce) { .rail-right { transition: none; } }
+  .app.show-detail .rail-right { transform: translateX(0); box-shadow: var(--shadow-card); }
+  .rail-right-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 13px 14px; margin-bottom: 12px; }
+  .card-title { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 10px; }
+  .kv-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; padding: 4px 0; gap: 10px; }
+  .kv-row + .kv-row { border-top: 1px dashed var(--border); }
+  .kv-key { color: var(--ink-secondary); flex: none; }
+  .kv-val { font-family: var(--font-mono); font-weight: 600; font-size: 11.6px; text-align: right; word-break: break-word; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 650; padding: 3px 8px; border-radius: 999px; }
+  .pill.good { background: var(--good-soft); color: var(--good-ink); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+
+  .metric-row { display: flex; align-items: baseline; justify-content: space-between; font-size: 12px; padding: 5px 0; }
+  .metric-row + .metric-row { border-top: 1px dashed var(--border); }
+  .metric-name { color: var(--ink-secondary); }
+  .metric-delta { font-family: var(--font-mono); font-size: 11.6px; display: flex; align-items: center; gap: 5px; }
+  .metric-arrow { color: var(--ink-muted); }
+  .metric-after { font-weight: 700; }
+  .metric-after.up { color: var(--good-ink); }
+
+  .hero-metric { text-align: center; padding: 4px 0 12px; }
+  .hero-metric .num-from { font-family: var(--font-mono); font-size: 13px; color: var(--ink-muted); }
+  .hero-metric .num-arrow { color: var(--ink-muted); margin: 0 6px; }
+  .hero-metric .num-to { font-family: var(--font-mono); font-size: 22px; font-weight: 700; color: var(--good-ink); font-variant-numeric: tabular-nums; }
+  .hero-metric .num-delta { display: block; margin-top: 3px; font-size: 11px; color: var(--good-ink); font-weight: 650; }
+
+  .chart-wrap { position: relative; }
+  .chart-axis-label { font-size: 9.5px; fill: var(--ink-muted); font-family: var(--font-mono); }
+  .chart-tooltip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-family: var(--font-mono); font-size: 10.5px; padding: 4px 7px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -130%); opacity: 0; transition: opacity 0.08s; z-index: 5; }
+  @media (prefers-reduced-motion: reduce) { .chart-tooltip { transition: none; } }
+  .chart-wrap svg { overflow: visible; }
+
+  .empty-detail { text-align: center; padding: 30px 10px; color: var(--ink-muted); font-size: 12px; }
+
+  /* ---- scrim ---- */
+  .rail-scrim { display: none; position: fixed; inset: 0; background: rgba(10, 12, 16, 0.32); z-index: 25; }
+  .app.show-models .rail-scrim, .app.show-detail .rail-scrim { display: block; }
+
+  /* ================= DESKTOP ENHANCEMENT ================= */
+  @media (min-width: 1180px) {
+    .app { grid-template-columns: 264px minmax(0, 1fr) 320px; height: 100vh; }
+    .rail-left, .rail-right { position: static; width: auto; transform: none; transition: none; box-shadow: none; }
+    .rail-left-head, .rail-right-head .icon-btn { display: none; }
+    .rail-scrim { display: none !important; }
+    .btn-menu { display: none; }
+    .icon-btn { width: 32px; height: 32px; }
+    .chat-topbar { padding: 12px 22px; }
+  }
+
+  .rail-notice {
+    margin: 4px 8px 8px; padding: 9px 10px; border-radius: var(--radius-sm);
+    background: var(--warn-soft); color: var(--warn); font-size: 11.5px;
+    line-height: 1.45; font-weight: 600; word-break: break-word;
+  }
+  .btn-clear:disabled { opacity: 0.5; cursor: default; }
+  .composer textarea:disabled { opacity: 0.6; cursor: default; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="rail-scrim" id="scrim"></div>
+
+  <!-- ================= LEFT RAIL: models ================= -->
+  <aside class="rail-left">
+    <div class="rail-left-head">
+      <div class="eyebrow">模型</div>
+      <button class="icon-btn" id="closeModelsBtn" aria-label="关闭">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3L4 7.5V16.5L12 21L20 16.5V7.5L12 3Z" stroke="white" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="white" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">AI Lab</div>
+        <div class="brand-sub" id="brandSub">localhost:11434 · Ollama</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21L16.65 16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input class="search-input" id="searchInput" placeholder="搜索模型…" />
+    </div>
+
+    <div class="model-scroll" id="modelList"></div>
+
+    <div class="rail-footer">
+      <div class="user-avatar">AI</div>
+      <div>
+        <div class="user-name">Local User</div>
+        <div class="user-role">Local / Ollama</div>
+      </div>
+      <button class="icon-btn" title="刷新模型列表" aria-label="刷新模型列表" id="refreshBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 4V9H4.58152M19.9381 11C19.446 7.05369 16.0796 4 12 4C8.64262 4 5.76829 6.06817 4.58152 9M4.58152 9H9M20 20V15H19.4185M19.4185 15C18.2317 17.9318 15.3574 20 12 20C7.92038 20 4.55399 16.9463 4.06189 13M19.4185 15H15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ================= CENTER ================= -->
+  <main class="rail-center">
+    <div class="chat-topbar">
+      <button class="icon-btn btn-menu" id="menuBtn" aria-label="模型列表">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 6H20M4 12H20M4 18H14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div class="topbar-titles">
+        <div class="topbar-title" id="topbarTitle">选择一个模型</div>
+        <div class="topbar-sub" id="topbarSub">&nbsp;</div>
+      </div>
+      <button class="icon-btn btn-menu" id="detailBtn" aria-label="模型详情">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 20V10M12 20V4M20 20V14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="notice-stack" id="noticeStack" aria-live="assertive"></div>
+
+    <div class="chat-scroll" id="chatScroll">
+      <div class="chat-col" id="chatCol" aria-live="polite"></div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer-col">
+        <div class="quick-chips" id="quickChips"></div>
+        <div class="composer">
+          <textarea id="msgInput" rows="1" placeholder="选择左侧模型开始对话…" disabled></textarea>
+          <div class="composer-actions">
+            <div class="composer-hint">Enter 发送 · Shift+Enter 换行</div>
+            <div class="composer-btns">
+              <button class="btn-stop" id="stopBtn" aria-label="停止生成" title="停止生成" hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></svg>
+              </button>
+              <button class="btn-clear" id="clearBtn">清空对话</button>
+              <button class="btn-send" id="sendBtn" aria-label="发送" disabled>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M5 12H19M19 12L13 6M19 12L13 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= RIGHT RAIL: model detail ================= -->
+  <aside class="rail-right">
+    <div class="rail-right-head">
+      <div class="eyebrow">模型详情</div>
+      <button class="icon-btn" id="closeDetailBtn" aria-label="关闭">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="detailPanel"><div class="empty-detail">选择一个模型查看详情</div></div>
+  </aside>
+</div>
+
+<script src="lib.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var lib = window.AILab;
+  var escapeHtml = lib.escapeHtml;
+  var mdToHtml = lib.mdToHtml;
+  var bytesToSize = lib.bytesToSize;
+  var formatFixed = lib.formatFixed;
+  var formatRewardPct = lib.formatRewardPct;
+  var displayOllamaTag = lib.displayOllamaTag;
+  var paramText = lib.paramText;
+  var modelStatus = lib.modelStatus;
+
+  var state = {
+    models: [],
+    activeId: null,
+    search: "",
+    conversations: {},
+    errors: {},
+    streamingId: null,
+    abortCtrl: null,
+    ollamaOnline: true,
+    ollamaError: "",
+    loadError: ""
+  };
+  var app = document.getElementById("app");
+  var modelListEl = document.getElementById("modelList");
+  var chatCol = document.getElementById("chatCol");
+  var chatScroll = document.getElementById("chatScroll");
+  var topbarTitle = document.getElementById("topbarTitle");
+  var topbarSub = document.getElementById("topbarSub");
+  var brandSub = document.getElementById("brandSub");
+  var quickChipsEl = document.getElementById("quickChips");
+  var noticeStack = document.getElementById("noticeStack");
+  var msgInput = document.getElementById("msgInput");
+  var sendBtn = document.getElementById("sendBtn");
+  var stopBtn = document.getElementById("stopBtn");
+  var clearBtn = document.getElementById("clearBtn");
+  var detailPanel = document.getElementById("detailPanel");
+  var pendingFrame = 0;
+  var pendingChatId = null;
+
+  var QUICK_PROMPTS = {
+    writing: ["用简单类比解释一个复杂概念", "写一篇结构清晰的博客大纲", "分析利弊，两边都要讲到", "写一份实用指南，控制在300词"],
+    analysis: ["帮我分析一下这个决策的利弊", "用[协作][通信][记忆][进化]四步拆解这个问题", "总结一下这段内容的核心结论", "给我一个可执行的行动计划"],
+    default: ["你好，介绍一下你自己", "帮我写一段文字", "总结一下要点", "给点建议"]
+  };
+
+  function convKey(id) { return "ai-lab-chat-" + id; }
+
+  function loadConv(id) {
+    if (state.conversations[id]) return state.conversations[id];
+    try {
+      var raw = localStorage.getItem(convKey(id));
+      var parsed = raw ? JSON.parse(raw) : [];
+      var cleaned = (Array.isArray(parsed) ? parsed : []).filter(function (m) {
+        return m && (m.role === "user" || m.role === "assistant");
+      }).map(function (m) {
+        return { role: m.role, content: typeof m.content === "string" ? m.content : "" };
+      });
+      while (cleaned.length && cleaned[cleaned.length - 1].role === "assistant" &&
+        !cleaned[cleaned.length - 1].content.trim()) {
+        cleaned.pop();
+      }
+      state.conversations[id] = cleaned;
+    } catch (e) {
+      state.conversations[id] = [];
+    }
+    return state.conversations[id];
+  }
+
+  function saveConv(id) {
+    try {
+      localStorage.setItem(convKey(id), JSON.stringify(state.conversations[id] || []));
+    } catch (e) {}
+  }
+
+  function activeModel() {
+    return state.models.filter(function (m) { return m.id === state.activeId; })[0] || null;
+  }
+
+  function isNearBottom() {
+    return chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight < 80;
+  }
+
+  /* ---------- render: model list ---------- */
+  function renderModelList() {
+    var q = state.search.trim().toLowerCase();
+    var filtered = state.models.filter(function (m) {
+      var name = (m.display_name || "").toLowerCase();
+      var description = (m.description || "").toLowerCase();
+      return !q || name.indexOf(q) > -1 || description.indexOf(q) > -1;
+    });
+    var html = "";
+    if (!state.ollamaOnline) {
+      html += '<div class="rail-notice" role="status">Ollama 未运行：' +
+        escapeHtml(state.ollamaError || "请先启动 ollama serve") + "</div>";
+    }
+    if (filtered.length) {
+      html += filtered.map(function (m) {
+        return '<button class="model-item' + (m.id === state.activeId ? " active" : "") +
+          '" data-id="' + escapeHtml(m.id) + '">' +
+          '<div class="model-title-row"><span class="model-dot ' + (m.available ? "on" : "off") + '"></span>' +
+          '<span class="model-title">' + escapeHtml(m.display_name || m.id) + "</span></div>" +
+          '<div class="model-preview">' + escapeHtml(m.description || "") + "</div></button>";
+      }).join("");
+    } else {
+      html += '<div class="model-empty">没有匹配的模型</div>';
+    }
+    modelListEl.innerHTML = html;
+    Array.prototype.forEach.call(modelListEl.querySelectorAll(".model-item"), function (el) {
+      el.addEventListener("click", function () { selectModel(el.getAttribute("data-id")); });
+    });
+  }
+
+  /* ---------- render: chat messages ---------- */
+  function emptyState(title, text) {
+    return '<div class="empty-state"><div class="brand-mark">' +
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3L4 7.5V16.5L12 21L20 16.5V7.5L12 3Z" stroke="white" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="white" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+      "</div><h3>" + escapeHtml(title) + "</h3><p>" + escapeHtml(text) + "</p></div>";
+  }
+
+  function renderNotice(chatId) {
+    var messages = [];
+    if (chatId && state.errors[chatId]) messages.push(state.errors[chatId]);
+    if (state.loadError) messages.push(state.loadError);
+    noticeStack.innerHTML = messages.map(function (message) {
+      return '<div class="error-banner" role="alert">' + escapeHtml(message) + "</div>";
+    }).join("");
+  }
+
+  function renderMessages(forceBottom) {
+    var chatId = state.activeId;
+    var conv = chatId ? loadConv(chatId) : [];
+    var previousTop = chatScroll.scrollTop;
+    var pinned = forceBottom === true || isNearBottom();
+    renderNotice(chatId);
+
+    if (!chatId) {
+      chatCol.innerHTML = emptyState("从左侧选一个模型", "每个模型有独立的对话记录，保存在本地浏览器中。");
+    } else if (!conv.length) {
+      chatCol.innerHTML = emptyState("开始新的对话", "选择下方示例 prompt，或直接输入。");
+    } else {
+      var model = activeModel();
+      var modelLabel = model ? (model.display_name || model.id) : "";
+      chatCol.innerHTML = conv.map(function (m, i) {
+        var content = m.role === "user"
+          ? "<p>" + escapeHtml(m.content) + "</p>"
+          : mdToHtml(m.content || "");
+        var isStreamingLast = state.streamingId === chatId &&
+          i === conv.length - 1 && m.role === "assistant";
+        var meta = m.role === "user" ? "已发送" : modelLabel;
+        return '<div class="msg-row ' + (m.role === "user" ? "user" : "ai") + '">' +
+          '<div class="avatar ' + (m.role === "user" ? "me" : "ai") + '">' + (m.role === "user" ? "我" : "AI") + "</div>" +
+          '<div><div class="bubble">' + content + (isStreamingLast ? '<span class="cursor-blink"></span>' : "") + "</div>" +
+          '<div class="msg-meta">' + escapeHtml(meta) + "</div></div></div>";
+      }).join("");
+    }
+    if (pinned) chatScroll.scrollTop = chatScroll.scrollHeight;
+    else chatScroll.scrollTop = previousTop;
+  }
+
+  function scheduleStreamingRender(chatId) {
+    pendingChatId = chatId;
+    if (pendingFrame) return;
+    pendingFrame = requestAnimationFrame(function () {
+      pendingFrame = 0;
+      renderStreamingContent(pendingChatId);
+    });
+  }
+
+  function renderStreamingContent(chatId) {
+    if (state.streamingId !== chatId || state.activeId !== chatId) return;
+    var conv = loadConv(chatId);
+    var last = conv[conv.length - 1];
+    if (!last || last.role !== "assistant") { renderMessages(); return; }
+    var bubbles = chatCol.querySelectorAll(".msg-row.ai .bubble");
+    var bubble = bubbles[bubbles.length - 1];
+    if (!bubble) { renderMessages(); return; }
+    var pinned = isNearBottom();
+    bubble.innerHTML = mdToHtml(last.content || "") + '<span class="cursor-blink"></span>';
+    if (pinned) chatScroll.scrollTop = chatScroll.scrollHeight;
+  }
+
+  function renderChips() {
+    var m = activeModel();
+    var tag = m && m.tags && m.tags.length ? m.tags[0] : "default";
+    var prompts = QUICK_PROMPTS[tag] || QUICK_PROMPTS.default;
+    quickChipsEl.innerHTML = prompts.map(function (p) {
+      return '<button class="chip">' + escapeHtml(p) + "</button>";
+    }).join("");
+    Array.prototype.forEach.call(quickChipsEl.querySelectorAll(".chip"), function (el, i) {
+      el.addEventListener("click", function () { msgInput.value = prompts[i]; msgInput.focus(); autosize(); });
+    });
+  }
+
+  /* ---------- render: right detail panel ---------- */
+  function renderDetail() {
+    var m = activeModel();
+    if (!m) { detailPanel.innerHTML = '<div class="empty-detail">选择一个模型查看详情</div>'; return; }
+
+    var statusText = state.loadError ? "后端错误" : modelStatus(m, state.ollamaOnline);
+    var statusClass = !state.loadError && state.ollamaOnline && m.available ? "good" : "warn";
+    var params = m.params || {};
+    var html = '<div class="card"><div class="card-title">模型信息</div>' +
+      '<div class="kv-row"><span class="kv-key">Base</span><span class="kv-val">' + escapeHtml(m.base_model || "—") + "</span></div>" +
+      '<div class="kv-row"><span class="kv-key">Adapter</span><span class="kv-val">' + escapeHtml(m.adapter || "—") + "</span></div>" +
+      '<div class="kv-row"><span class="kv-key">Status</span><span class="pill ' + statusClass + '"><span class="pill-dot"></span>' + escapeHtml(statusText) + "</span></div>" +
+      '<div class="kv-row"><span class="kv-key">Size</span><span class="kv-val">' + bytesToSize(m.size_bytes) + "</span></div>" +
+      '<div class="kv-row"><span class="kv-key">Ollama tag</span><span class="kv-val">' + escapeHtml(displayOllamaTag(m.ollama_name, m.resolved_name)) + "</span></div>" +
+      "</div>";
+
+    html += '<div class="card"><div class="card-title">推理参数</div>' +
+      '<div class="kv-row"><span class="kv-key">temperature</span><span class="kv-val">' + escapeHtml(paramText(params.temperature)) + "</span></div>" +
+      '<div class="kv-row"><span class="kv-key">num_ctx</span><span class="kv-val">' + escapeHtml(paramText(params.num_ctx)) + "</span></div>" +
+      "</div>";
+
+    if (m.training) {
+      var t = m.training;
+      var pct = formatRewardPct(t.reward_before, t.reward_after);
+      html += '<div class="card"><div class="card-title">训练效果 · Reward</div><div class="hero-metric">' +
+        '<span class="num-from">' + formatFixed(t.reward_before, 3) + '</span><span class="num-arrow">→</span>' +
+        '<span class="num-to">' + formatFixed(t.reward_after, 3) + "</span>" +
+        (pct
+          ? '<span class="num-delta">' + escapeHtml(pct) + " · " + escapeHtml(paramText(t.steps)) + " steps</span>"
+          : "") +
+        "</div>";
+      (Array.isArray(t.metrics) ? t.metrics : []).forEach(function (metric) {
+        if (!metric || typeof metric !== "object") return;
+        var up = Number(metric.after) > Number(metric.before);
+        html += '<div class="metric-row"><span class="metric-name">' + escapeHtml(metric.name || "") + '</span><span class="metric-delta">' +
+          formatFixed(metric.before, 2) + '<span class="metric-arrow">→</span><span class="metric-after' + (up ? " up" : "") + '">' + formatFixed(metric.after, 2) + "</span></span></div>";
+      });
+      html += "</div>";
+    }
+
+    detailPanel.innerHTML = html;
+  }
+
+  /* ---------- composer state ---------- */
+  function updateComposerState() {
+    var m = activeModel();
+    var available = !!(m && m.available);
+    var busyChat = state.streamingId;
+    var busyHere = busyChat === state.activeId;
+    var blocked = !!state.loadError;
+    msgInput.disabled = !available || busyHere || blocked;
+    sendBtn.disabled = !available || busyChat !== null || blocked;
+    stopBtn.hidden = !busyHere;
+    clearBtn.disabled = !m || busyHere;
+
+    if (state.loadError) {
+      msgInput.placeholder = "模型列表加载失败：" + state.loadError;
+    } else if (!m) msgInput.placeholder = "选择左侧模型开始对话…";
+    else if (!m.available) {
+      msgInput.placeholder = state.ollamaOnline
+        ? "该模型未在 Ollama 中注册"
+        : "Ollama 未运行，请先启动 ollama serve";
+    } else msgInput.placeholder = "向 " + (m.display_name || m.id) + " 提问…";
+  }
+
+  /* ---------- model selection ---------- */
+  function stopStreaming() {
+    var chatId = state.streamingId;
+    if (!chatId) return;
+    if (state.abortCtrl) {
+      try { state.abortCtrl.abort(); } catch (e) {}
+    }
+    var conv = loadConv(chatId);
+    var last = conv[conv.length - 1];
+    if (last && last.role === "assistant" && !last.content.trim()) conv.pop();
+    state.streamingId = null;
+    state.abortCtrl = null;
+    saveConv(chatId);
+    updateComposerState();
+  }
+
+  function updateTopbar(m) {
+    if (!m) {
+      topbarTitle.textContent = "选择一个模型";
+      topbarSub.textContent = "\u00a0";
+      return;
+    }
+    topbarTitle.textContent = m.display_name || m.id;
+    var sub = m.base_model ? String(m.base_model) : "未登记 base_model";
+    if (state.loadError) sub += " · 后端错误";
+    else if (!state.ollamaOnline) sub += " · Ollama 未运行";
+    else if (!m.available) sub += " · 未在 Ollama 中找到";
+    topbarSub.textContent = sub;
+  }
+
+  function selectModel(id) {
+    var previousId = state.activeId;
+    if (id !== previousId && state.streamingId) stopStreaming();
+    var switched = id !== previousId;
+    state.activeId = id;
+    var m = activeModel();
+    updateTopbar(m);
+    if (!m) { updateComposerState(); renderDetail(); return; }
+
+    updateComposerState();
+    renderModelList();
+    renderMessages(switched);
+    renderChips();
+    renderDetail();
+    closeOverlays();
+  }
+
+  /* ---------- sending / streaming ---------- */
+  function failStream(chatId, message, originalText) {
+    var conv = loadConv(chatId);
+    var rolledBack = false;
+    var last = conv[conv.length - 1];
+    if (last && last.role === "assistant" && !last.content.trim()) {
+      conv.pop();
+      var lastUser = conv[conv.length - 1];
+      if (lastUser && lastUser.role === "user" && lastUser.content === originalText) {
+        conv.pop();
+        rolledBack = true;
+      }
+    }
+    state.errors[chatId] = message;
+    saveConv(chatId);
+    if (state.streamingId === chatId) {
+      state.streamingId = null;
+      state.abortCtrl = null;
+    }
+    updateComposerState();
+    if (state.activeId === chatId) {
+      if (rolledBack && originalText && !msgInput.value) {
+        msgInput.value = originalText;
+        autosize();
+      }
+      renderMessages();
+    }
+  }
+
+  function sendMessage() {
+    var text = msgInput.value.trim();
+    if (!text || !state.activeId || state.streamingId) return;
+    var chatId = state.activeId;
+    var m = activeModel();
+    if (!m || !m.available) return;
+
+    var conv = loadConv(chatId);
+    conv.push({ role: "user", content: text });
+    delete state.errors[chatId];
+    saveConv(chatId);
+    var assistant = { role: "assistant", content: "" };
+    conv.push(assistant);
+    msgInput.value = "";
+    autosize();
+    state.streamingId = chatId;
+    state.abortCtrl = new AbortController();
+    updateComposerState();
+    renderMessages();
+
+    var history = conv.slice(0, -1).map(function (mm) {
+      return { role: mm.role, content: mm.content };
+    });
+    var payload = { model_id: chatId, messages: history };
+
+    function finish() {
+      if (state.streamingId !== chatId) return;
+      state.streamingId = null;
+      state.abortCtrl = null;
+      var finalConv = loadConv(chatId);
+      var finalMessage = finalConv[finalConv.length - 1];
+      if (finalMessage && finalMessage.role === "assistant" && !finalMessage.content.trim()) {
+        finalConv.pop();
+        state.errors[chatId] = "模型返回了空回复";
+      }
+      saveConv(chatId);
+      updateComposerState();
+      if (state.activeId === chatId) renderMessages();
+    }
+
+    fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: state.abortCtrl.signal
+    }).then(function (res) {
+      if (!res.ok || !res.body) {
+        return res.text().then(function (raw) {
+          var detail = raw;
+          try {
+            var parsed = JSON.parse(raw);
+            detail = parsed.detail || parsed.error || raw;
+          } catch (e) {}
+          throw new Error(detail || ("HTTP " + res.status));
+        });
+      }
+      var reader = res.body.getReader();
+      var decoder = new TextDecoder();
+      var buffer = "";
+      var stopped = false;
+      var sawDone = false;
+
+      function pump() {
+        return reader.read().then(function (result) {
+          if (result.done) {
+            if (sawDone) finish();
+            else if (state.streamingId === chatId) {
+              failStream(chatId, "连接中断：Ollama 未发送 done=true", text);
+            }
+            return;
+          }
+          buffer += decoder.decode(result.value, { stream: true });
+          var lines = buffer.split("\n");
+          buffer = lines.pop();
+          lines.forEach(function (line) {
+            if (stopped || state.streamingId !== chatId || !line.trim()) return;
+            var chunk;
+            try { chunk = JSON.parse(line); } catch (e) { return; }
+            if (chunk.error) {
+              stopped = true;
+              failStream(chatId, chunk.error, text);
+              reader.cancel().catch(function () {});
+              return;
+            }
+            if (chunk.message && chunk.message.content) {
+              var wasEmpty = !assistant.content;
+              assistant.content += chunk.message.content;
+              if (wasEmpty) saveConv(chatId);
+              scheduleStreamingRender(chatId);
+            }
+            if (chunk.done) {
+              sawDone = true;
+              stopped = true;
+              finish();
+            }
+          });
+          if (stopped || state.streamingId !== chatId) return;
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") { finish(); return; }
+      if (state.streamingId !== chatId) return;
+      failStream(chatId, "连接失败：" + (err && err.message ? err.message : err), text);
+    });
+  }
+
+  function autosize() {
+    msgInput.style.height = "auto";
+    msgInput.style.height = Math.min(160, msgInput.scrollHeight) + "px";
+  }
+
+  /* ---------- overlays ---------- */
+  function closeOverlays() { app.classList.remove("show-models", "show-detail"); }
+
+  document.getElementById("menuBtn").addEventListener("click", function () { app.classList.toggle("show-models"); });
+  document.getElementById("detailBtn").addEventListener("click", function () { app.classList.toggle("show-detail"); });
+  document.getElementById("closeModelsBtn").addEventListener("click", closeOverlays);
+  document.getElementById("closeDetailBtn").addEventListener("click", closeOverlays);
+  document.getElementById("scrim").addEventListener("click", closeOverlays);
+
+  document.getElementById("searchInput").addEventListener("input", function (e) {
+    state.search = e.target.value;
+    renderModelList();
+  });
+
+  clearBtn.addEventListener("click", function () {
+    if (!state.activeId) return;
+    if (state.streamingId) stopStreaming();
+    state.conversations[state.activeId] = [];
+    delete state.errors[state.activeId];
+    saveConv(state.activeId);
+    renderMessages();
+    updateComposerState();
+  });
+
+  document.getElementById("refreshBtn").addEventListener("click", loadModels);
+
+  stopBtn.addEventListener("click", function () {
+    var chatId = state.streamingId;
+    if (!chatId) return;
+    stopStreaming();
+    if (state.activeId === chatId) renderMessages();
+    updateComposerState();
+  });
+
+  window.addEventListener("pagehide", function () {
+    var chatId = state.streamingId;
+    if (!chatId) return;
+    var conv = loadConv(chatId);
+    var last = conv[conv.length - 1];
+    if (last && last.role === "assistant" && !last.content.trim()) conv.pop();
+    saveConv(chatId);
+  });
+
+  sendBtn.addEventListener("click", sendMessage);
+  msgInput.addEventListener("input", autosize);
+  msgInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  /* ---------- boot ---------- */
+  if (window.__AI_LAB_TEST__) {
+    window.AILabUI = {
+      state: state,
+      loadConv: loadConv,
+      saveConv: saveConv,
+      renderMessages: renderMessages,
+      renderNotice: renderNotice,
+      sendMessage: sendMessage,
+      selectModel: selectModel,
+      stopStreaming: stopStreaming,
+      updateComposerState: updateComposerState,
+      loadModels: loadModels
+    };
+  }
+
+  function loadModels() {
+    fetch("/api/models").then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (raw) {
+          var detail = raw;
+          try {
+            var parsed = JSON.parse(raw);
+            detail = parsed.detail || raw;
+          } catch (e) {}
+          throw new Error(detail || ("HTTP " + r.status));
+        });
+      }
+      return r.json();
+    }).then(function (data) {
+      state.loadError = "";
+      state.models = Array.isArray(data.models) ? data.models : [];
+      state.ollamaOnline = data.ollama_online !== false;
+      state.ollamaError = data.ollama_error || "";
+      var url = String(data.ollama_url || "localhost:11434").replace(/^https?:\/\//, "");
+      brandSub.textContent = url + " · Ollama";
+      if (state.activeId && !activeModel()) {
+        state.activeId = null;
+        if (state.streamingId) stopStreaming();
+      }
+      renderModelList();
+      if (!state.activeId && state.models.length) {
+        selectModel(state.models[0].id);
+      } else if (state.activeId) {
+        updateTopbar(activeModel());
+        renderChips();
+        renderDetail();
+        renderMessages();
+        updateComposerState();
+      } else {
+        updateTopbar(null);
+        renderDetail();
+        renderMessages();
+        renderChips();
+        updateComposerState();
+      }
+    }).catch(function (err) {
+      state.loadError = err && err.message ? err.message : String(err);
+      state.models = state.models.map(function (m) {
+        return Object.assign({}, m, { available: false });
+      });
+      modelListEl.innerHTML = '<div class="model-empty">模型列表加载失败<br>' +
+        escapeHtml(state.loadError) + "</div>";
+      updateTopbar(activeModel());
+      renderChips();
+      renderDetail();
+      renderMessages();
+      updateComposerState();
+    });
+  }
+
+  loadModels();
+})();
+</script>
+</body>
+</html>

@@ -2,7 +2,6 @@
 
 ![AI Lab 横幅](docs/hero.png)
 
-[![CI](https://github.com/kylin-feng/ai-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/kylin-feng/ai-lab/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Ollama](https://img.shields.io/badge/Ollama-local%20LLM-000000)](https://ollama.com/)
